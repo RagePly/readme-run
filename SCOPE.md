@@ -82,7 +82,6 @@ re-run that step (or a subset of steps), repeat.
 | ID | Item | Priority |
 |---|---|---|
 | B3 | CI (GitHub Actions) running the pytest suite and a `uv run` smoke test | Medium |
-| B4 | Self-test: the project's own README runs cleanly under `readme-run` | Medium |
 | B5 | Optional: support `NO_COLOR` without breaking the "always colour" default | Low |
 | B6 | Optional: let `-r` combine with `-q*` to filter a spec | Low |
 | B7 | Optional: `--export -` to write the script to stdout | Low |
@@ -103,7 +102,7 @@ re-run that step (or a subset of steps), repeat.
 | 2026-10-22 | `argparse`. `-i` with add/skip/finish/quit and a confirm step. Cyan script display. Patch mode. `-r` re-run specs and the re-run hint. |
 | 2026-10-30 | `-q`/`-qq` header selection, the `^` pattern syntax, ambiguity errors with highlighting, `-qa`/`-qqa`, red error messages. |
 | 2026-11-17 | `--export`. Script header with timestamp, command line and re-run line. |
-| 2026-12-12 | This scope document. README. pytest suite (backlog item B1, now done). `-r` rejects zero and reversed ranges. 0BSD license. |
+| 2026-12-12 | This scope document. README. pytest suite (backlog item B1, now done). `-r` rejects zero and reversed ranges. 0BSD license. Self-test that runs our own README (B4, now done). |
 
 ## Project layout
 
@@ -118,5 +117,6 @@ readme-run/
 │   └── cli.py              # all logic
 └── tests/
     ├── test_units.py       # extraction, specs, header patterns
-    └── test_cli.py         # end-to-end runs through bash
+    ├── test_cli.py         # end-to-end runs through bash
+    └── test_own_readme.py  # runs README.md under readme-run
 ```
