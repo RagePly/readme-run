@@ -3,6 +3,7 @@ import fnmatch
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from datetime import datetime
@@ -11,7 +12,12 @@ from typing import List, NamedTuple, NoReturn, Optional, TextIO, Tuple
 from markdown_it import MarkdownIt
 
 LANGS = {"sh", "bash"}
+PYTHON_LANGS = {"python", "python3", "py"}
 HEADER = "set -euxo pipefail\n"
+# Runs argv[2] as __main__ under the file name argv[1], so that tracebacks quote
+# the README. Binds no names: an import missing from the README must stay missing.
+PYTHON_RUNNER = ("exec(compile(__import__('sys').argv.pop(), "
+                 "__import__('sys').argv.pop(), 'exec'))")
 GREEN = "\033[32m"
 CYAN = "\033[36m"
 RED = "\033[31m"
@@ -52,6 +58,10 @@ def fail(message: str) -> NoReturn:
     sys.exit(1)
 
 
+def fence_lang(info: str) -> str:
+    return info.split()[0].lower() if info.strip() else ""
+
+
 def extract_blocks(markdown: str) -> Tuple[List[Block], List[Tuple[int, str]]]:
     """Return the sh/bash blocks and (level, text) of every header, in order."""
     tokens = MarkdownIt().parse(markdown)
@@ -66,8 +76,7 @@ def extract_blocks(markdown: str) -> Tuple[List[Block], List[Tuple[int, str]]]:
             continue
         if tok.type != "fence":
             continue
-        lang = tok.info.split()[0].lower() if tok.info.strip() else ""
-        if lang not in LANGS:
+        if fence_lang(tok.info) not in LANGS:
             continue
         lines = [l[2:] if l.startswith("$ ") else l for l in tok.content.splitlines()]
         blocks.append(Block(heading, "\n".join(lines) + "\n", len(headers) - 1))
@@ -140,6 +149,47 @@ def build_script(blocks: List[Block], preamble: str = "", color: bool = False,
             parts.append(print_heading(block.heading, color))
         parts.append(block.code)
     return preamble + "\n".join(parts)
+
+
+def build_python_script(markdown: str, color: bool = False,
+                        show_headers: bool = True) -> Optional[str]:
+    """Return a Python script made of every python block, or None if there are none.
+
+    Line N of the script is line N of the README: everything that isn't Python
+    becomes a comment, and each opening fence becomes the header marker."""
+    lines = [f"# {line}".rstrip() for line in markdown.split("\n")]
+    tokens = MarkdownIt().parse(markdown)
+    heading = None
+    found = False
+    for i, tok in enumerate(tokens):
+        if tok.type == "heading_open":
+            heading = "#" * int(tok.tag[1:]) + " " + tokens[i + 1].content
+        elif tok.type == "fence" and fence_lang(tok.info) in PYTHON_LANGS:
+            found = True
+            start = tok.map[0]
+            # A __future__ import must be the first statement, so no marker there.
+            if show_headers and heading is not None and not re.search(
+                    r"^from\s+__future__\s", tok.content, re.MULTILINE):
+                # Via builtins, as READMEs may rebind print ('from rich import print').
+                marker = f"{GREEN}{heading}{RESET}" if color else heading
+                lines[start] = f"__import__('builtins').print({marker!r}, flush=True)"
+            code = tok.content.split("\n")[:-1]
+            lines[start + 1:start + 1 + len(code)] = code
+    return "\n".join(lines) + "\n" if found else None
+
+
+def run_python(script: str, filename: str) -> int:
+    # From PATH, not sys.executable: that is readme-run's own environment.
+    python = shutil.which("python3") or shutil.which("python")
+    if python is None:
+        fail("no python3 or python on PATH")
+    return subprocess.run([python, "-c", PYTHON_RUNNER, filename, script]).returncode
+
+
+def write_script(path: str, script: str) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(script)
+    os.chmod(path, os.stat(path).st_mode | 0o111)
 
 
 def apply_selection(blocks: List[Block], selection: Selection) -> List[Block]:
@@ -312,7 +362,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--export", metavar="FILE",
-        help="write the script to FILE (executable, with a bash shebang) instead of running it",
+        help="write the script to FILE (executable, with a shebang) instead of running it",
+    )
+    parser.add_argument(
+        "--python", action="store_true",
+        help="experimental: run the python code fences instead of the sh/bash ones, "
+             "always all of them, as one script (cannot be combined with -i, -r or -q*)",
     )
     parser.add_argument(
         "--no-headers", action="store_true",
@@ -323,9 +378,30 @@ def main() -> None:
                         if getattr(args, d) is not None), None)
     if args.rerun is not None and header_mode:
         parser.error("-r cannot be combined with -q/-qq/-qa/-qqa")
+    if args.python and (args.interactive or args.rerun is not None or header_mode):
+        parser.error("--python always runs every python block, as later blocks may "
+                     "depend on earlier ones; it cannot be combined with "
+                     "-i/-r/-q/-qq/-qa/-qqa")
 
     with open(args.readme, encoding="utf-8") as f:
-        blocks, headers = extract_blocks(f.read())
+        markdown = f.read()
+    preamble = (
+        f"# {datetime.now().astimezone().isoformat(sep=' ', timespec='seconds')}\n"
+        f"# {shlex.join(['readme-run'] + sys.argv[1:])}\n"
+    )
+    # An exported script may end up anywhere, so it is only colored on request.
+    color = use_color(None if args.export else sys.stdout)
+
+    if args.python:
+        script = build_python_script(markdown, color, show_headers=not args.no_headers)
+        if script is None:
+            fail(f"no python blocks in {args.readme}")
+        if args.export:
+            write_script(args.export, "#!/usr/bin/env python3\n" + preamble + script)
+            sys.exit(0)
+        sys.exit(run_python(script, args.readme))
+
+    blocks, headers = extract_blocks(markdown)
 
     # Blocks eligible to run (or to be offered in -i), as indices into `blocks`.
     candidates = list(range(len(blocks)))
@@ -353,13 +429,7 @@ def main() -> None:
     no_headers = "--no-headers " if args.no_headers else ""
     rerun_hint = "re-run with: readme-run {}{}-r {} {}".format(
         export, no_headers, shlex.quote(format_spec(selection)), shlex.quote(args.readme))
-    preamble = (
-        f"# {datetime.now().astimezone().isoformat(sep=' ', timespec='seconds')}\n"
-        f"# {shlex.join(['readme-run'] + sys.argv[1:])}\n"
-        f"# {rerun_hint}\n"
-    )
-    # An exported script may end up anywhere, so it is only colored on request.
-    color = use_color(None if args.export else sys.stdout)
+    preamble += f"# {rerun_hint}\n"
     script = build_script(apply_selection(blocks, selection), preamble, color,
                           show_headers=not args.no_headers)
 
@@ -373,9 +443,7 @@ def main() -> None:
             sys.exit(1)
 
     if args.export:
-        with open(args.export, "w", encoding="utf-8") as f:
-            f.write("#!/usr/bin/env bash\n" + script)
-        os.chmod(args.export, os.stat(args.export).st_mode | 0o111)
+        write_script(args.export, "#!/usr/bin/env bash\n" + script)
         returncode = 0
     else:
         returncode = subprocess.run(["bash", "-c", script]).returncode

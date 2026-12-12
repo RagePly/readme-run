@@ -39,6 +39,7 @@ re-run that step (or a subset of steps), repeat.
 | Colour | Detected per stream: on for a terminal, off for pipes, files and `TERM=dumb`. `NO_COLOR` and `FORCE_COLOR` override this; `NO_COLOR` wins. Exported scripts are coloured only with `FORCE_COLOR`. |
 | `--no-headers` | Leaves out the section markers, also in exported scripts. Kept in the re-run hint. The `-i` prompts still show headers. |
 | `--export FILE` | Writes the script (with a shebang, made executable) instead of running it. Works with every other option. |
+| `--python` (experimental) | Runs the `python`/`python3`/`py` fences instead of the `sh`/`bash` ones, always all of them, as one script with the `python3` on `PATH`. Works with `--export`; cannot be combined with `-i`, `-r` or `-q*`. Script line N is README line N (other lines become comments), so tracebacks point into the README. |
 | Packaging | `pyproject.toml` with a `src/` layout, hatchling build and a `readme-run` console script. Works with `uv run` / `uv tool install`. |
 
 ## Out of scope (deliberate non-goals)
@@ -47,7 +48,11 @@ re-run that step (or a subset of steps), repeat.
   dangerous commands. The tool runs what the README says.
 - **Parsing shell syntax.** Multi-line strings and `\` continuations are the
   user's responsibility in patch mode.
-- **Shells other than bash**, and fence tags other than `sh`/`bash`.
+- **Shells other than bash**, and fence tags other than `sh`/`bash` (and Python
+  with `--python`).
+- **Selecting Python blocks.** Blocks depend on the ones before them, so a subset
+  is not a valid script in general. `--python` runs all of them or nothing.
+- **Mixing shell and Python blocks in one run.**
 - **Adapting re-run specs to README edits.** `-r` is positional by design: it
   runs whatever is at those positions now. It does not track blocks or warn when
   they move. After adding or removing blocks or lines, the user picks a new spec.
@@ -105,6 +110,7 @@ re-run that step (or a subset of steps), repeat.
 | 2026-12-12 | This scope document. README. pytest suite (backlog item B1, now done). `-r` rejects zero and reversed ranges. 0BSD license. Self-test that runs our own README (B4, now done). |
 | 2026-12-12 | Colour is detected automatically, with `NO_COLOR`/`FORCE_COLOR` as overrides (B5, now done). |
 | 2026-12-12 | `--no-headers`. |
+| 2026-12-12 | Experimental `--python` (branch `experimental-python`). |
 
 ## Project layout
 
@@ -120,5 +126,6 @@ readme-run/
 └── tests/
     ├── test_units.py       # extraction, specs, header patterns
     ├── test_cli.py         # end-to-end runs through bash
+    ├── test_python.py      # --python
     └── test_own_readme.py  # runs README.md under readme-run
 ```

@@ -88,6 +88,30 @@ With `-i`, these options only set where the prompts start, so `-qq` acts like
 - A leading `$ ` is removed from each line. Every other line runs too, so keep
   sample output out of `sh` and `bash` blocks.
 
+## Python blocks (experimental)
+
+```console
+$ readme-run --python                  # run every python block in ./README.md
+$ readme-run --python --export demo.py # write the Python script instead
+$ uv run readme-run --python           # use the current uv project's environment
+```
+
+`--python` treats the file as a very simple notebook. It runs the fences tagged
+`python`, `python3` or `py` *instead of* the `sh` and `bash` ones:
+
+- All Python blocks form one script, so imports and variables carry over.
+- There is no way to run only some blocks, because later blocks may depend on
+  earlier ones. `-i`, `-r` and the `-q` family are rejected.
+- The script runs with the first `python3` on your `PATH`, so activate your
+  virtual environment first, or use `uv run`.
+- It stops at the first uncaught exception. Tracebacks show README line numbers.
+- Only printed output appears. Unlike in a notebook, the value of a block's last
+  expression isn't shown.
+- Code is run as written, so `>>> ` prompts are syntax errors.
+
+For Python language server support inside the fences, see the Neovim plugin
+`readme-run-notebook.nvim`.
+
 ## Color
 
 Output is colored only when it goes to a terminal, so pipes, logs and editors get
