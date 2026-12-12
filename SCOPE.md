@@ -68,24 +68,25 @@ re-run that step (or a subset of steps), repeat.
 | # | Limitation | Impact | Possible mitigation |
 |---|---|---|---|
 | L1 | Re-run specs are **positional**. Adding or removing a block or line above the selection shifts what a spec selects, and the run gives no warning. | High for the incremental workflow | Store a short hash of each selected block in the spec and warn when it no longer matches. Or select by header plus offset. |
-| L2 | No automated tests. Everything so far has been tested by hand. | Regressions | Add a pytest suite (see Backlog B1). |
+| L2 | The pytest suite only runs by hand; there is no CI. | Regressions can slip in | Add CI (see Backlog B3). |
 | L3 | Every line of a `sh`/`bash` block is executed. In a console-style block (`$ cmd` followed by sample output), the output lines run too. | Surprising failures | Document it. Optionally support `console` blocks where only `$ ` lines run. |
 | L4 | Headers are matched against their **raw Markdown** text, so `` `foo` `` includes the backticks. | Patterns can miss | Match against the rendered plain text. |
 | L5 | The header comment records `readme-run -i …`, which prompts again if run. The `re-run with:` line is the reproducible one. | Minor confusion | Leave as is, or label the line "invoked as". |
 | L6 | With `-i --export`, the re-run hint includes `--export FILE`, so the hint exports rather than runs. | Minor | Intended. Revisit if it proves annoying. |
-| L7 | `uv run` has not been verified end-to-end in CI. It was only run against system Python, because PyPI was unreachable during development. | Packaging bugs | Add a CI job that runs `uv run readme-run` against a fixture README. |
+| L7 | `uv run` has not been verified end-to-end in CI. It works locally (checked 2026-12-12 on Python 3.9, 3.13 and 3.14). | Packaging bugs | Add a CI job that runs `uv run readme-run` against a fixture README. |
+| L8 | `-r` accepts zero and reversed ranges. `-r 0` runs the **last** block, `-r 2:0` the last line of block 2, and `-r 2:3-1` crashes with a traceback. | Runs the wrong commands instead of failing loudly | Reject them in `parse_ranges`/`parse_spec` (see Backlog B8). |
 
 ## Backlog / candidate work
 
 | ID | Item | Priority |
 |---|---|---|
-| B1 | pytest suite: spec format/parse round-trip, pattern expansion table, `-q/-qq/-qa/-qqa` selection, `$ ` stripping, script header, `--export` output, interactive flows driven by stdin | High |
 | B2 | Make specs robust to README edits (L1) | High |
-| B3 | CI (GitHub Actions) running B1 and a `uv run` smoke test | Medium |
+| B3 | CI (GitHub Actions) running the pytest suite and a `uv run` smoke test | Medium |
 | B4 | Self-test: the project's own README runs cleanly under `readme-run` | Medium |
 | B5 | Optional: support `NO_COLOR` without breaking the "always colour" default | Low |
 | B6 | Optional: let `-r` combine with `-q*` to filter a spec | Low |
 | B7 | Optional: `--export -` to write the script to stdout | Low |
+| B8 | Reject zero and reversed ranges in specs (L8). Covered by a strict `xfail` test; remove the marker with the fix | High |
 
 ## Open questions
 
@@ -103,7 +104,7 @@ re-run that step (or a subset of steps), repeat.
 | 2026-10-22 | `argparse`. `-i` with add/skip/finish/quit and a confirm step. Cyan script display. Patch mode. `-r` re-run specs and the re-run hint. |
 | 2026-10-30 | `-q`/`-qq` header selection, the `^` pattern syntax, ambiguity errors with highlighting, `-qa`/`-qqa`, red error messages. |
 | 2026-11-17 | `--export`. Script header with timestamp, command line and re-run line. |
-| 2026-12-12 | This scope document. |
+| 2026-12-12 | This scope document. README. pytest suite (backlog item B1, now done). |
 
 ## Project layout
 
@@ -112,7 +113,10 @@ readme-run/
 ├── pyproject.toml          # package metadata, readme-run entry point
 ├── README.md               # user documentation
 ├── SCOPE.md                # this file
-└── src/readme_run/
-    ├── __init__.py
-    └── cli.py              # all logic
+├── src/readme_run/
+│   ├── __init__.py
+│   └── cli.py              # all logic
+└── tests/
+    ├── test_units.py       # extraction, specs, header patterns
+    └── test_cli.py         # end-to-end runs through bash
 ```
