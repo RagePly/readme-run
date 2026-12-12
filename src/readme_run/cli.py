@@ -161,11 +161,22 @@ def format_spec(selection: Selection) -> str:
     )
 
 
+def parse_position(text: str) -> int:
+    """'1' -> 0. Raises ValueError for anything below 1."""
+    n = int(text)
+    if n < 1:
+        raise ValueError(f"positions start at 1, got {n}")
+    return n - 1
+
+
 def parse_ranges(text: str) -> List[int]:
     nums = []
     for part in text.split("+"):
         lo, _, hi = part.partition("-")
-        nums.extend(range(int(lo) - 1, int(hi or lo)))
+        first, last = parse_position(lo), parse_position(hi or lo)
+        if last < first:
+            raise ValueError(f"reversed range {part!r}")
+        nums.extend(range(first, last + 1))
     return nums
 
 
@@ -173,7 +184,7 @@ def parse_spec(spec: str) -> Selection:
     selection: Selection = []
     for item in filter(None, spec.split(",")):
         block, _, lines = item.partition(":")
-        selection.append((int(block) - 1, parse_ranges(lines) if lines else None))
+        selection.append((parse_position(block), parse_ranges(lines) if lines else None))
     return selection
 
 

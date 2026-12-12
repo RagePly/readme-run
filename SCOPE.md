@@ -74,7 +74,6 @@ re-run that step (or a subset of steps), repeat.
 | L5 | The header comment records `readme-run -i …`, which prompts again if run. The `re-run with:` line is the reproducible one. | Minor confusion | Leave as is, or label the line "invoked as". |
 | L6 | With `-i --export`, the re-run hint includes `--export FILE`, so the hint exports rather than runs. | Minor | Intended. Revisit if it proves annoying. |
 | L7 | `uv run` has not been verified end-to-end in CI. It works locally (checked 2026-12-12 on Python 3.9, 3.13 and 3.14). | Packaging bugs | Add a CI job that runs `uv run readme-run` against a fixture README. |
-| L8 | `-r` accepts zero and reversed ranges. `-r 0` runs the **last** block, `-r 2:0` the last line of block 2, and `-r 2:3-1` crashes with a traceback. | Runs the wrong commands instead of failing loudly | Reject them in `parse_ranges`/`parse_spec` (see Backlog B8). |
 
 ## Backlog / candidate work
 
@@ -86,7 +85,6 @@ re-run that step (or a subset of steps), repeat.
 | B5 | Optional: support `NO_COLOR` without breaking the "always colour" default | Low |
 | B6 | Optional: let `-r` combine with `-q*` to filter a spec | Low |
 | B7 | Optional: `--export -` to write the script to stdout | Low |
-| B8 | Reject zero and reversed ranges in specs (L8). Covered by a strict `xfail` test; remove the marker with the fix | High |
 
 ## Open questions
 
@@ -104,7 +102,7 @@ re-run that step (or a subset of steps), repeat.
 | 2026-10-22 | `argparse`. `-i` with add/skip/finish/quit and a confirm step. Cyan script display. Patch mode. `-r` re-run specs and the re-run hint. |
 | 2026-10-30 | `-q`/`-qq` header selection, the `^` pattern syntax, ambiguity errors with highlighting, `-qa`/`-qqa`, red error messages. |
 | 2026-11-17 | `--export`. Script header with timestamp, command line and re-run line. |
-| 2026-12-12 | This scope document. README. pytest suite (backlog item B1, now done). |
+| 2026-12-12 | This scope document. README. pytest suite (backlog item B1, now done). `-r` rejects zero and reversed ranges. |
 
 ## Project layout
 

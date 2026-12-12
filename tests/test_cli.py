@@ -166,10 +166,12 @@ def test_rerun_missing_target_is_an_error(cli, spec, message):
     assert message in result.stderr
 
 
-def test_rerun_malformed_spec_is_a_usage_error(cli):
-    result = cli("-r", "x")
+@pytest.mark.parametrize("spec", ["x", "0", "2:0", "2:3-1"])
+def test_rerun_invalid_spec_is_a_usage_error(cli, spec):
+    result = cli("-r", spec)
     assert result.returncode == 2
-    assert "invalid -r spec: 'x'" in result.stderr
+    assert ran(result) == []
+    assert f"invalid -r spec: '{spec}'" in result.stderr
 
 
 @pytest.mark.parametrize("other", [["-i"], ["-q", "x"], ["-qq", "x"], ["-qa", "x"], ["-qqa", "x"]])

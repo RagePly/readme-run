@@ -104,8 +104,7 @@ def test_malformed_spec_is_rejected(spec):
         parse_spec(spec)
 
 
-@pytest.mark.xfail(strict=True, reason="SCOPE.md B8: out-of-range specs are accepted")
-@pytest.mark.parametrize("spec", ["0", "1:0", "1:0-1", "1:2-1"])
+@pytest.mark.parametrize("spec", ["0", "-1", "1:0", "1:0-1", "1:2-1"])
 def test_zero_and_reversed_ranges_are_rejected(spec):
     with pytest.raises(ValueError):
         parse_spec(spec)
