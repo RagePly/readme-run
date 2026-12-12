@@ -37,6 +37,7 @@ re-run that step (or a subset of steps), repeat.
 | Pattern syntax | A case-insensitive glob matched against the header text. `foo` → `*foo*`. A leading `^` matches the whole header: `^foo` → `foo`, `^^foo` → `^foo`. A `^` anywhere else is an ordinary character. |
 | Ambiguity error | A red message, then each matching header in white with the matched part shown black on green. |
 | Colour | Detected per stream: on for a terminal, off for pipes, files and `TERM=dumb`. `NO_COLOR` and `FORCE_COLOR` override this; `NO_COLOR` wins. Exported scripts are coloured only with `FORCE_COLOR`. |
+| `--no-headers` | Leaves out the section markers, also in exported scripts. Kept in the re-run hint. The `-i` prompts still show headers. |
 | `--export FILE` | Writes the script (with a shebang, made executable) instead of running it. Works with every other option. |
 | Packaging | `pyproject.toml` with a `src/` layout, hatchling build and a `readme-run` console script. Works with `uv run` / `uv tool install`. |
 
@@ -103,6 +104,7 @@ re-run that step (or a subset of steps), repeat.
 | 2026-11-17 | `--export`. Script header with timestamp, command line and re-run line. |
 | 2026-12-12 | This scope document. README. pytest suite (backlog item B1, now done). `-r` rejects zero and reversed ranges. 0BSD license. Self-test that runs our own README (B4, now done). |
 | 2026-12-12 | Colour is detected automatically, with `NO_COLOR`/`FORCE_COLOR` as overrides (B5, now done). |
+| 2026-12-12 | `--no-headers`. |
 
 ## Project layout
 

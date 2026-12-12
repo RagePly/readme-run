@@ -132,10 +132,11 @@ def print_heading(heading: str, color: bool) -> str:
     )
 
 
-def build_script(blocks: List[Block], preamble: str = "", color: bool = False) -> str:
+def build_script(blocks: List[Block], preamble: str = "", color: bool = False,
+                 show_headers: bool = True) -> str:
     parts = [HEADER]
     for block in blocks:
-        if block.heading is not None:
+        if show_headers and block.heading is not None:
             parts.append(print_heading(block.heading, color))
         parts.append(block.code)
     return preamble + "\n".join(parts)
@@ -313,6 +314,10 @@ def main() -> None:
         "--export", metavar="FILE",
         help="write the script to FILE (executable, with a bash shebang) instead of running it",
     )
+    parser.add_argument(
+        "--no-headers", action="store_true",
+        help="don't print each block's header before running it",
+    )
     args = parser.parse_args()
     header_mode = next(((header_modes[d], getattr(args, d)) for d in header_modes
                         if getattr(args, d) is not None), None)
@@ -345,8 +350,9 @@ def main() -> None:
         selection = [(n, None) for n in candidates]
 
     export = f"--export {shlex.quote(args.export)} " if args.export else ""
-    rerun_hint = "re-run with: readme-run {}-r {} {}".format(
-        export, shlex.quote(format_spec(selection)), shlex.quote(args.readme))
+    no_headers = "--no-headers " if args.no_headers else ""
+    rerun_hint = "re-run with: readme-run {}{}-r {} {}".format(
+        export, no_headers, shlex.quote(format_spec(selection)), shlex.quote(args.readme))
     preamble = (
         f"# {datetime.now().astimezone().isoformat(sep=' ', timespec='seconds')}\n"
         f"# {shlex.join(['readme-run'] + sys.argv[1:])}\n"
@@ -354,7 +360,8 @@ def main() -> None:
     )
     # An exported script may end up anywhere, so it is only colored on request.
     color = use_color(None if args.export else sys.stdout)
-    script = build_script(apply_selection(blocks, selection), preamble, color)
+    script = build_script(apply_selection(blocks, selection), preamble, color,
+                          show_headers=not args.no_headers)
 
     if args.interactive:
         print("\n--- script ---")

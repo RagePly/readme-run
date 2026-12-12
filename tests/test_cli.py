@@ -110,6 +110,20 @@ def test_commands_are_traced_but_header_markers_are_not(cli):
     assert result.stderr == "+ echo usage\n"
 
 
+def test_no_headers_leaves_out_the_markers(cli):
+    assert "# Usage\n" in cli("-qq", "usage").stdout
+    result = cli("-qq", "usage", "--no-headers")
+    assert result.returncode == 0
+    assert result.stdout == "usage\n"
+
+
+def test_no_headers_applies_to_exports_and_is_kept_in_the_hint(cli, tmp_path):
+    cli("-qq", "usage", "--no-headers", "--export", "out.sh")
+    script = (tmp_path / "out.sh").read_text(encoding="utf-8")
+    assert "printf" not in script
+    assert "# re-run with: readme-run --export out.sh --no-headers -r 4 README.md\n" in script
+
+
 # --- -q / -qq / -qa / -qqa ---
 
 

@@ -31,6 +31,7 @@ $ readme-run -r 1,3            # run only blocks 1 and 3
 $ readme-run -q install        # start at the header matching "install"
 $ readme-run -qq install       # run only that section
 $ readme-run --export setup.sh # write the script instead of running it
+$ readme-run --no-headers      # don't print the header above each block
 ```
 
 The exit code is the script's own, so `readme-run` also works as a CI check.
