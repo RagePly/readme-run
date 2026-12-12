@@ -100,3 +100,12 @@ These are the only runnable blocks in this file, so `uv run readme-run` in the
 checkout runs the test suite.
 
 [SCOPE.md](SCOPE.md) covers the design, known limitations and backlog.
+
+## License
+
+[0BSD](LICENSE): do anything you like with this code, no attribution needed.
+
+The dependencies, [markdown-it-py](https://github.com/executablebooks/markdown-it-py)
+and [mdurl](https://github.com/executablebooks/mdurl), are installed separately
+and keep their own MIT licenses. If you redistribute them, include their license
+notices.

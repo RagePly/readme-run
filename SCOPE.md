@@ -102,7 +102,7 @@ re-run that step (or a subset of steps), repeat.
 | 2026-10-22 | `argparse`. `-i` with add/skip/finish/quit and a confirm step. Cyan script display. Patch mode. `-r` re-run specs and the re-run hint. |
 | 2026-10-30 | `-q`/`-qq` header selection, the `^` pattern syntax, ambiguity errors with highlighting, `-qa`/`-qqa`, red error messages. |
 | 2026-11-17 | `--export`. Script header with timestamp, command line and re-run line. |
-| 2026-12-12 | This scope document. README. pytest suite (backlog item B1, now done). `-r` rejects zero and reversed ranges. |
+| 2026-12-12 | This scope document. README. pytest suite (backlog item B1, now done). `-r` rejects zero and reversed ranges. 0BSD license. |
 
 ## Project layout
 
@@ -110,6 +110,7 @@ re-run that step (or a subset of steps), repeat.
 readme-run/
 ├── pyproject.toml          # package metadata, readme-run entry point
 ├── README.md               # user documentation
+├── LICENSE                 # 0BSD
 ├── SCOPE.md                # this file
 ├── src/readme_run/
 │   ├── __init__.py
