@@ -87,6 +87,17 @@ With `-i`, these options only set where the prompts start, so `-qq` acts like
 - A leading `$ ` is removed from each line. Every other line runs too, so keep
   sample output out of `sh` and `bash` blocks.
 
+## Color
+
+Output is colored only when it goes to a terminal, so pipes, logs and editors get
+plain text. Scripts written with `--export` are plain too. To override this, set
+one of these to any non-empty value:
+
+| Variable | Effect |
+|---|---|
+| `NO_COLOR` | Never use color. Wins if both are set |
+| `FORCE_COLOR` | Always use color, also in exported scripts |
+
 ## Development
 
 Install the dependencies and run the tests:

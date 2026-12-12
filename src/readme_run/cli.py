@@ -6,7 +6,7 @@ import shlex
 import subprocess
 import sys
 from datetime import datetime
-from typing import List, NamedTuple, NoReturn, Optional, Tuple
+from typing import List, NamedTuple, NoReturn, Optional, TextIO, Tuple
 
 from markdown_it import MarkdownIt
 
@@ -31,8 +31,24 @@ class Block(NamedTuple):
 Selection = List[Tuple[int, Optional[List[int]]]]
 
 
+def use_color(stream: Optional[TextIO]) -> bool:
+    """Color only what goes to a terminal (None: not a stream, so never), unless
+    the environment overrides it. See https://no-color.org and
+    https://force-color.org; NO_COLOR wins."""
+    if os.environ.get("NO_COLOR"):
+        return False
+    if os.environ.get("FORCE_COLOR"):
+        return True
+    return stream is not None and stream.isatty() and os.environ.get("TERM") != "dumb"
+
+
+def paint(color: str, text: str, stream: Optional[TextIO] = None) -> str:
+    """`text` in `color` if `stream` (default: stdout) should be colored."""
+    return f"{color}{text}{RESET}" if use_color(stream or sys.stdout) else text
+
+
 def fail(message: str) -> NoReturn:
-    print(f"{RED}readme-run: {message}{RESET}", file=sys.stderr)
+    print(paint(RED, f"readme-run: {message}", sys.stderr), file=sys.stderr)
     sys.exit(1)
 
 
@@ -93,32 +109,34 @@ def find_headers(headers: List[Tuple[int, str]], pattern: str, unique: bool) -> 
     if not matches:
         fail(f"no header matches {pattern!r} (as glob {glob!r})")
     if unique and len(matches) > 1:
-        print(f"{RED}readme-run: {len(matches)} headers match {pattern!r} "
-              f"(as glob {glob!r}):{RESET}", file=sys.stderr)
+        print(paint(RED, f"readme-run: {len(matches)} headers match {pattern!r} "
+                         f"(as glob {glob!r}):", sys.stderr), file=sys.stderr)
         for n in matches:
             level, text = headers[n]
             m = regex.fullmatch(text)
             a, b = m.span("m")
-            print(f"{WHITE}{'#' * level} {text[:a]}{HIGHLIGHT}{text[a:b]}{RESET}"
-                  f"{WHITE}{text[b:]}{RESET}", file=sys.stderr)
+            print(paint(WHITE, f"{'#' * level} {text[:a]}", sys.stderr)
+                  + paint(HIGHLIGHT, text[a:b], sys.stderr)
+                  + paint(WHITE, text[b:], sys.stderr), file=sys.stderr)
         sys.exit(1)
     return matches
 
 
-def print_heading(heading: str) -> str:
+def print_heading(heading: str, color: bool) -> str:
+    style = r"\033[32m%s\033[0m\n" if color else r"%s\n"
     # Turn tracing off silently so the printf itself isn't echoed, then back on.
     return (
         "{ set +x; } 2>/dev/null\n"
-        f"printf '\\033[32m%s\\033[0m\\n' {shlex.quote(heading)}\n"
+        f"printf '{style}' {shlex.quote(heading)}\n"
         "set -x\n"
     )
 
 
-def build_script(blocks: List[Block], preamble: str = "") -> str:
+def build_script(blocks: List[Block], preamble: str = "", color: bool = False) -> str:
     parts = [HEADER]
     for block in blocks:
         if block.heading is not None:
-            parts.append(print_heading(block.heading))
+            parts.append(print_heading(block.heading, color))
         parts.append(block.code)
     return preamble + "\n".join(parts)
 
@@ -214,7 +232,7 @@ def patch_block(code: str) -> List[int]:
     lines = code.splitlines()
     kept = []
     for n, line in enumerate(lines):
-        print(f"  line {n + 1}/{len(lines)}: {CYAN}{line}{RESET}")
+        print(f"  line {n + 1}/{len(lines)}: {paint(CYAN, line)}")
         choice = ask("  [a]dd, [s]kip, [f]inish, [q]uit? ", LINE_CHOICES)
         if choice == "add":
             kept.append(n)
@@ -231,8 +249,8 @@ def select_interactively(blocks: List[Block], candidates: List[int]) -> Selectio
         block = blocks[n]
         print(f"\n--- block {n + 1}/{len(blocks)} ---")
         if block.heading is not None:
-            print(f"{GREEN}{block.heading}{RESET}")
-        print(f"{CYAN}{block.code}{RESET}", end="")
+            print(paint(GREEN, block.heading))
+        print(paint(CYAN, block.code), end="")
         choice = ask("[a]dd, [s]kip, [p]atch, [f]inish, [q]uit? ", BLOCK_CHOICES)
         if choice == "add":
             selection.append((n, None))
@@ -334,11 +352,13 @@ def main() -> None:
         f"# {shlex.join(['readme-run'] + sys.argv[1:])}\n"
         f"# {rerun_hint}\n"
     )
-    script = build_script(apply_selection(blocks, selection), preamble)
+    # An exported script may end up anywhere, so it is only colored on request.
+    color = use_color(None if args.export else sys.stdout)
+    script = build_script(apply_selection(blocks, selection), preamble, color)
 
     if args.interactive:
         print("\n--- script ---")
-        print(f"{CYAN}{script}{RESET}", end="")
+        print(paint(CYAN, script), end="")
         print("--------------")
         question = f"Export this script to {args.export}?" if args.export else "Run this script?"
         if ask(f"{question} [y/n] ", {"y": True, "yes": True, "n": False, "no": False}) is False:

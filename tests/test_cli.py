@@ -1,6 +1,7 @@
 """End-to-end: run the CLI in a subprocess, with real bash and real stdin."""
 
 import os
+import pty
 import re
 import subprocess
 import sys
@@ -46,13 +47,20 @@ ALL = ["intro", *SETUP, "extras", "usage"]
 @pytest.fixture
 def cli(tmp_path):
     """Run readme-run in a directory whose README.md holds `readme`."""
-    def run(*args, readme=README, stdin=""):
+    def run(*args, readme=README, stdin="", **env):
         (tmp_path / "README.md").write_text(readme, encoding="utf-8")
         return subprocess.run(
             [sys.executable, "-m", "readme_run.cli", *args],
             cwd=tmp_path, input=stdin, capture_output=True, text=True, timeout=30,
+            env=color_env(**env),
         )
     return run
+
+
+def color_env(**env):
+    """The environment without the caller's color overrides, plus `env`."""
+    inherited = {k: v for k, v in os.environ.items() if k not in ("NO_COLOR", "FORCE_COLOR")}
+    return {**inherited, "TERM": "xterm", **env}
 
 
 def ran(result):
@@ -97,7 +105,7 @@ def test_strict_mode_stops_at_first_failure(cli, failure):
 
 
 def test_commands_are_traced_but_header_markers_are_not(cli):
-    result = cli(readme="## It's $HOME\n" + fence("echo usage"))
+    result = cli(readme="## It's $HOME\n" + fence("echo usage"), FORCE_COLOR="1")
     assert "\033[32m## It's $HOME\033[0m\n" in result.stdout
     assert result.stderr == "+ echo usage\n"
 
@@ -123,13 +131,13 @@ def test_header_selection(cli, args, expected):
 
 @pytest.mark.parametrize("option", ["-q", "-qq"])
 def test_ambiguous_header_is_an_error(cli, option):
-    result = cli(option, "setup")
+    result = cli(option, "setup", FORCE_COLOR="1")
     assert result.returncode == 1
     assert ran(result) == []
     assert "2 headers match 'setup'" in result.stderr
     # White header, with the matched part black on green.
-    assert "\033[37m# \033[30;42mSetup\033[0m\033[37m\033[0m\n" in result.stderr
-    assert "\033[37m## \033[30;42mSetup\033[0m\033[37m extras\033[0m\n" in result.stderr
+    assert "\033[37m# \033[0m\033[30;42mSetup\033[0m\033[37m\033[0m\n" in result.stderr
+    assert "\033[37m## \033[0m\033[30;42mSetup\033[0m\033[37m extras\033[0m\n" in result.stderr
 
 
 @pytest.mark.parametrize("option", ["-q", "-qq", "-qa", "-qqa"])
@@ -206,6 +214,66 @@ def test_script_header(cli, tmp_path):
     ]
 
 
+# --- color ---
+
+
+def run_in_terminal(tmp_path, *args, **env):
+    """Like `cli`, but with stdout and stderr on a terminal. Returns the output."""
+    (tmp_path / "README.md").write_text(README, encoding="utf-8")
+    parent, child = pty.openpty()
+    process = subprocess.Popen(
+        [sys.executable, "-m", "readme_run.cli", *args],
+        cwd=tmp_path, stdin=subprocess.DEVNULL, stdout=child, stderr=child,
+        env=color_env(**env),
+    )
+    os.close(child)
+    output = b""
+    while True:
+        try:
+            chunk = os.read(parent, 4096)
+        except OSError:  # Linux reports the closed terminal as an error
+            break
+        if not chunk:
+            break
+        output += chunk
+    os.close(parent)
+    process.wait(timeout=30)
+    return output.decode()
+
+
+@pytest.mark.parametrize("env, colored", [
+    ({}, True),
+    ({"TERM": "dumb"}, False),
+    ({"NO_COLOR": "1"}, False),
+    ({"NO_COLOR": ""}, True),
+    ({"NO_COLOR": "1", "FORCE_COLOR": "1"}, False),
+])
+@pytest.mark.parametrize("args", [["-qq", "usage"], ["-q", "nope"], ["-q", "setup"]])
+def test_color_on_a_terminal(tmp_path, args, env, colored):
+    output = run_in_terminal(tmp_path, *args, **env)
+    assert "Usage" in output or "readme-run: " in output
+    assert ("\033[" in output) == colored
+
+
+@pytest.mark.parametrize("env, colored", [
+    ({}, False),
+    ({"FORCE_COLOR": "1"}, True),
+    ({"FORCE_COLOR": ""}, False),
+    ({"NO_COLOR": "1", "FORCE_COLOR": "1"}, False),
+])
+def test_color_when_piped(cli, env, colored):
+    assert ("\033[" in cli("-qq", "usage", **env).stdout) == colored
+    assert ("\033[" in cli("-q", "setup", **env).stderr) == colored
+    shown = cli("-i", stdin=answers("a", "p", "a", "f", "f", "n"), **env).stdout
+    assert ("\033[" in shown) == colored
+
+
+@pytest.mark.parametrize("env, colored", [({}, False), ({"FORCE_COLOR": "1"}, True)])
+def test_exported_script_is_plain_unless_forced(tmp_path, env, colored):
+    run_in_terminal(tmp_path, "--export", "out.sh", **env)
+    assert ("\\033[" in (tmp_path / "out.sh").read_text(encoding="utf-8")) == colored
+
+
 # --- -i ---
 
 
@@ -240,7 +308,7 @@ def test_interactive_accepts_words_and_asks_again_on_bad_input(cli):
 
 
 def test_interactive_shows_script_before_confirming(cli):
-    result = cli("-i", stdin=answers("a", "f", "n"))
+    result = cli("-i", stdin=answers("a", "f", "n"), FORCE_COLOR="1")
     shown = result.stdout.split("--- script ---\n")[1].split("--------------")[0]
     assert shown.startswith("\033[36m# ")
     assert "set -euxo pipefail\n" in shown

@@ -24,7 +24,7 @@ re-run that step (or a subset of steps), repeat.
 | Prompt stripping | A leading `$ ` is removed from each line. |
 | Execution | All selected blocks become **one** script run with `bash -c`, so variables persist between blocks. Exits with bash's exit code. |
 | Strict mode | The script starts with `set -euxo pipefail`: each command is echoed, and the script stops on any error, unset variable or pipe failure. |
-| Section markers | Before each block, the most recent header (with its `#` marks) is printed in green, without being echoed by `set -x`. |
+| Section markers | Before each block, the most recent header (with its `#` marks) is printed (green on a terminal), without being echoed by `set -x`. |
 | Script header | Comment lines at the top of every script: the timestamp, the command line used and the `re-run with:` command. |
 | `-i` / `--interactive` | For each block: `a`dd, `s`kip, `p`atch, `f`inish, `q`uit. Then the full script is shown (cyan) and you confirm it with `y`/`n`. |
 | Patch mode | `p` asks `a`/`s`/`f`/`q` for each line of a block. Here `f` skips the rest of that block only. Shell syntax is not parsed, so the user picks the lines that belong together. |
@@ -36,6 +36,7 @@ re-run that step (or a subset of steps), repeat.
 | `-qqa` / `--only-all` | Like `-qq`, but runs the blocks under every matching header. With `-i`, behaves like `-qa`. |
 | Pattern syntax | A case-insensitive glob matched against the header text. `foo` → `*foo*`. A leading `^` matches the whole header: `^foo` → `foo`, `^^foo` → `^foo`. A `^` anywhere else is an ordinary character. |
 | Ambiguity error | A red message, then each matching header in white with the matched part shown black on green. |
+| Colour | Detected per stream: on for a terminal, off for pipes, files and `TERM=dumb`. `NO_COLOR` and `FORCE_COLOR` override this; `NO_COLOR` wins. Exported scripts are coloured only with `FORCE_COLOR`. |
 | `--export FILE` | Writes the script (with a shebang, made executable) instead of running it. Works with every other option. |
 | Packaging | `pyproject.toml` with a `src/` layout, hatchling build and a `readme-run` console script. Works with `uv run` / `uv tool install`. |
 
@@ -51,7 +52,6 @@ re-run that step (or a subset of steps), repeat.
   they move. After adding or removing blocks or lines, the user picks a new spec.
 - **Running blocks in separate processes.** A single script is required, so
   that state persists.
-- **Turning colour off.** Colours are always emitted, even when piped.
 - **Executing commands on remote machines or in containers.**
 
 ## Design principles
@@ -82,7 +82,6 @@ re-run that step (or a subset of steps), repeat.
 | ID | Item | Priority |
 |---|---|---|
 | B3 | CI (GitHub Actions) running the pytest suite and a `uv run` smoke test | Medium |
-| B5 | Optional: support `NO_COLOR` without breaking the "always colour" default | Low |
 | B6 | Optional: let `-r` combine with `-q*` to filter a spec | Low |
 | B7 | Optional: `--export -` to write the script to stdout | Low |
 
@@ -103,6 +102,7 @@ re-run that step (or a subset of steps), repeat.
 | 2026-10-30 | `-q`/`-qq` header selection, the `^` pattern syntax, ambiguity errors with highlighting, `-qa`/`-qqa`, red error messages. |
 | 2026-11-17 | `--export`. Script header with timestamp, command line and re-run line. |
 | 2026-12-12 | This scope document. README. pytest suite (backlog item B1, now done). `-r` rejects zero and reversed ranges. 0BSD license. Self-test that runs our own README (B4, now done). |
+| 2026-12-12 | Colour is detected automatically, with `NO_COLOR`/`FORCE_COLOR` as overrides (B5, now done). |
 
 ## Project layout
 
