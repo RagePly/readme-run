@@ -46,6 +46,9 @@ re-run that step (or a subset of steps), repeat.
 - **Parsing shell syntax.** Multi-line strings and `\` continuations are the
   user's responsibility in patch mode.
 - **Shells other than bash**, and fence tags other than `sh`/`bash`.
+- **Adapting re-run specs to README edits.** `-r` is positional by design: it
+  runs whatever is at those positions now. It does not track blocks or warn when
+  they move. After adding or removing blocks or lines, the user picks a new spec.
 - **Running blocks in separate processes.** A single script is required, so
   that state persists.
 - **Turning colour off.** Colours are always emitted, even when piped.
@@ -67,7 +70,6 @@ re-run that step (or a subset of steps), repeat.
 
 | # | Limitation | Impact | Possible mitigation |
 |---|---|---|---|
-| L1 | Re-run specs are **positional**. Adding or removing a block or line above the selection shifts what a spec selects, and the run gives no warning. | High for the incremental workflow | Store a short hash of each selected block in the spec and warn when it no longer matches. Or select by header plus offset. |
 | L2 | The pytest suite only runs by hand; there is no CI. | Regressions can slip in | Add CI (see Backlog B3). |
 | L3 | Every line of a `sh`/`bash` block is executed. In a console-style block (`$ cmd` followed by sample output), the output lines run too. | Surprising failures | Document it. Optionally support `console` blocks where only `$ ` lines run. |
 | L4 | Headers are matched against their **raw Markdown** text, so `` `foo` `` includes the backticks. | Patterns can miss | Match against the rendered plain text. |
@@ -79,7 +81,6 @@ re-run that step (or a subset of steps), repeat.
 
 | ID | Item | Priority |
 |---|---|---|
-| B2 | Make specs robust to README edits (L1) | High |
 | B3 | CI (GitHub Actions) running the pytest suite and a `uv run` smoke test | Medium |
 | B4 | Self-test: the project's own README runs cleanly under `readme-run` | Medium |
 | B5 | Optional: support `NO_COLOR` without breaking the "always colour" default | Low |

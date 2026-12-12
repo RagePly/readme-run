@@ -57,9 +57,9 @@ re-run with: readme-run -r 1,2:1-3+5 README.md
 That spec means all of block 1, then lines 1–3 and 5 of block 2. Blocks and
 lines are counted from 1.
 
-Specs are positional. If you add or remove a block or line above your selection,
-the same spec selects something else, without a warning. Run `-i` again after
-such an edit.
+Specs are positional by design: they select whatever is at those positions now.
+If you add or remove blocks or lines above your selection, update the spec or
+run `-i` again.
 
 ### Select by header
 
